@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Таблица 15×30</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+        .table-container {
+            margin-bottom: 20px;
+            overflow-x: auto;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+            min-width: 50px;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        input {
+            width: 100%;
+            border: none;
+            outline: none;
+            text-align: center;
+            background: transparent;
+        }
+        .controls {
+            margin: 20px 0;
+        }
+        button {
+            padding: 10px 20px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <h1>Таблица 15×30</h1>
+    
+    <div class="controls">
+        <button onclick="clearTable()">Очистить таблицу</button>
+    </div>
+    
+    <div class="table-container">
+        <table id="dataTable">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    {% for col in range(30) %}
+                    <th>{{ col + 1 }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in range(15) %}
+                <tr>
+                    <th>{{ row + 1 }}</th>
+                    {% for col in range(30) %}
+                    <td>
+                        <input type="text" 
+                               id="cell-{{ row }}-{{ col }}"
+                               value="{{ table_data[row][col] }}"
+                               onchange="updateCell({{ row }}, {{ col }}, this.value)">
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        function updateCell(row, col, value) {
+            fetch('/update_cell', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    row: row,
+                    col: col,
+                    value: value
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'error') {
+                    alert('Ошибка: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Произошла ошибка при обновлении ячейки');
+            });
+        }
+
+        function clearTable() {
+            if (confirm('Вы уверены, что хотите очистить всю таблицу?')) {
+                fetch('/clear_table', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        // Очищаем все поля ввода
+                        const inputs = document.querySelectorAll('input[type="text"]');
+                        inputs.forEach(input => {
+                            input.value = '';
+                        });
+                        alert('Таблица очищена');
+                    } else {
+                        alert('Ошибка: ' + data.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Произошла ошибка при очистке таблицы');
+                });
+            }
+        }
+
+        // Автосохранение при потере фокуса
+        document.addEventListener('DOMContentLoaded', function() {
+            const inputs = document.querySelectorAll('input[type="text"]');
+            inputs.forEach(input => {
+                input.addEventListener('blur', function() {
+                    const [_, row, col] = this.id.split('-');
+                    updateCell(parseInt(row), parseInt(col), this.value);
+                });
+            });
+        });
+    </script>
+</body>
+</html>
